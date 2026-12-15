@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SchoolFalid — расписание</title>
+<style>
+  :root{--bg:#0F172A;--card:#1E1B4B;--acc:#8B5CF6;--acc2:#7DD3FC;--txt:#E5E7EB;--mut:#A7A3C2}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+  body{background:var(--bg);color:var(--txt);padding:16px}
+  h1{font-size:22px;margin-bottom:12px;color:var(--acc2)}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .tab{padding:8px 12px;border-radius:10px;background:var(--card);border:1px solid #312E81;cursor:pointer;font-size:13px}
+  .tab.active{background:var(--acc);border-color:var(--acc);color:#fff}
+  .lesson{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:center;background:var(--card);border:1px solid #312E81;border-radius:12px;padding:10px;margin-bottom:8px}
+  .lesson input[type=text]{background:#0B1026;border:1px solid #312E81;color:var(--txt);border-radius:8px;padding:8px;width:100%}
+  .times{display:flex;gap:4px}
+  .times input{width:74px}
+  .flags{display:flex;gap:8px;font-size:12px;color:var(--mut)}
+  .del{background:none;border:none;color:#F87171;font-size:18px;cursor:pointer}
+  button.add{background:var(--acc);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer;margin-right:8px}
+  button.save{background:#059669}
+  .status{margin-top:14px;padding:12px;border-radius:12px;background:var(--card);border:1px solid #312E81;font-size:14px}
+  .dz{color:#FACC15}.kr{color:#F87171}
+</style>
+</head>
+<body>
+<h1>📚 SchoolFalid</h1>
+<div class="tabs" id="tabs"></div>
+<div id="lessons"></div>
+<div style="margin-top:12px">
+  <button class="add" onclick="addLesson()">+ Урок</button>
+  <button class="add save" onclick="saveWeek()">💾 Сохранить</button>
+</div>
+<div class="status" id="status"></div>
+
+<script>
+const DAYS = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+let curDay = Math.min(6, (new Date().getDay()+6)%7);
+let week = loadWeek();
+
+function createDefaultWeek(){
+  const L=(subject,start,end,dz=false,kr=false,type="school")=>({subject,start,end,dz,kr,type});
+  return [
+    {lessons:[L("Информатика","09:20","10:00",true),L("Математика","10:10","10:50",true),L("Музыка","11:50","12:30",true),L("География","12:40","13:20",true,true),L("Русский язык","13:30","14:10",true)]},
+    {lessons:[L("Английский","08:30","09:10",true),L("Физ-ра","09:20","10:00",true),L("История","10:10","10:50",true),L("Математика","11:50","12:30",true),L("Русский язык","12:40","13:20",true),L("Литература","13:30","14:10",true)]},
+    {lessons:[L("Информатика","08:30","09:10",true),L("Информатика","09:20","10:00"),L("Русский язык","10:10","10:50"),L("Математика","11:50","12:30"),L("ИЗО","12:40","13:20",true),L("Биология","13:30","14:10",true)]},
+    {lessons:[L("Русский язык","08:30","09:10"),L("Физ-ра","09:20","10:00",true),L("Математика","10:10","10:50"),L("Русский язык","11:50","12:30"),L("История","12:40","13:20"),L("Литература","13:30","14:10")]},
+    {lessons:[L("Труд","08:30","09:10",true,true),L("Труд","09:20","10:00",true,true),L("Литература","10:10","10:50"),L("Английский","11:50","12:30"),L("История","12:40","13:20"),L("Математика","13:30","14:10")]},
+    {lessons:[]},{lessons:[]}
+  ];
+}
+
+function loadWeek(){
+  // 1) Пробуем нативный мост Android (SharedPreferences)
+  if (window.AndroidBridge) {
+    try {
+      const raw = AndroidBridge.getSchedule();
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length === 7) return parsed;
+      }
+    } catch(e){}
+  }
+  // 2) Иначе localStorage
+  try{
+    const raw = localStorage.getItem("week");
+    if(raw){ const p = JSON.parse(raw); if(Array.isArray(p)&&p.length===7) return p; }
+  }catch(e){}
+  return createDefaultWeek();
+}
+
+function saveWeek(){
+  week[curDay].lessons.sort((a,b)=>a.start.localeCompare(b.start));
+  try{ localStorage.setItem("week", JSON.stringify(week)); }catch(e){}
+  // Нативная синхронизация: SharedPreferences + обновление виджетов + AlarmManager
+  if (window.AndroidBridge) {
+    try { AndroidBridge.saveSchedule(JSON.stringify(week)); } catch(e){}
+  }
+  renderStatus();
+  alert("Сохранено! Виджеты обновлены.");
+}
+
+function addLesson(){
+  week[curDay].lessons.push({subject:"Новый урок",start:"09:00",end:"09:40",dz:false,kr:false,type:"school"});
+  render();
+}
+function delLesson(i){ week[curDay].lessons.splice(i,1); render(); }
+function upd(i,f,v){ week[curDay].lessons[i][f]=v; renderStatus(); }
+
+function render(){
+  const tabs=document.getElementById("tabs");
+  tabs.innerHTML=DAYS.map((d,i)=>`<div class="tab ${i===curDay?'active':''}" onclick="curDay=${i};render()">${d}</div>`).join("");
+  const box=document.getElementById("lessons");
+  box.innerHTML=week[curDay].lessons.map((l,i)=>`
+    <div class="lesson">
+      <div class="times"><input type="text" value="${l.start}" onchange="upd(${i},'start',this.value)">
+      <input type="text" value="${l.end}" onchange="upd(${i},'end',this.value)"></div>
+      <div><input type="text" value="${l.subject}" onchange="upd(${i},'subject',this.value)">
+        <div class="flags">
+          <label><input type="checkbox" ${l.dz?'checked':''} onchange="upd(${i},'dz',this.checked)"> 📝 ДЗ</label>
+          <label><input type="checkbox" ${l.kr?'checked':''} onchange="upd(${i},'kr',this.checked)"> ❗ КР</label>
+        </div></div>
+      <button class="del" onclick="delLesson(${i})">✕</button>
+    </div>`).join("") || "<p style='color:var(--mut)'>Нет уроков — выходной?</p>";
+  renderStatus();
+}
+
+function renderStatus(){
+  const now=new Date(), dayIdx=(now.getDay()+6)%7, hm=now.toTimeString().slice(0,5);
+  const el=document.getElementById("status");
+  if(dayIdx>=5){el.textContent="🏖 Сегодня выходной. ВСЕ УРОКОВ НЕТ.";return;}
+  const ls=[...(week[dayIdx]?.lessons||[])].sort((a,b)=>a.start.localeCompare(b.start));
+  const act=ls.find(l=>l.start<=hm&&hm<l.end);
+  if(act){const n=ls.find(l=>l.start>hm);el.innerHTML=`⏳ Сейчас: <b>${act.subject}</b> (${act.start}—${act.end}) ${act.dz?'<span class="dz">📝ДЗ</span>':''}${act.kr?' <span class="kr">❗КР</span>':''}<br>След: ${n?n.subject+" • "+n.start:"—"}`;return;}
+  const nx=ls.find(l=>l.start>hm);
+  el.innerHTML=nx?`☕ Перемена. Далее: <b>${nx.subject}</b> в ${nx.start}`:`✅ На сегодня всё. ВСЕ УРОКОВ НЕТ.`;
+}
+render();
+setInterval(renderStatus,30000);
+</script>
+</body>
+</html>
