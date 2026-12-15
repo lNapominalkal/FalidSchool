@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="neon_purple">#8B5CF6</color>
+    <color name="neon_blue">#7DD3FC</color>
+    <color name="widget_bg_start">#1E1B4B</color>
+    <color name="widget_bg_end">#0F172A</color>
+    <color name="retro_bg">#0B1026</color>
+    <color name="retro_green">#4ADE80</color>
+    <color name="retro_yellow">#FACC15</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#A7A3C2</color>
+    <color name="ic_launcher_background">#1E1B4B</color>
+</resources>
